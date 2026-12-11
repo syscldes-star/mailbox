@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Copy, Download, KeyRound, Link2, RefreshCw, XCircle } from "lucide-react";
+import { CheckCircle2, Copy, Download, KeyRound, Link2, RefreshCw, Send, XCircle } from "lucide-react";
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/lib/api/client";
 
 type CrmLink = { baseUrl: string; keyHint: string; status: "ok" | "failed"; lastCheckedAt: string | null; lastError: string; crmWorkspace: string; signupLeads: boolean; offForms: string[]; engagementNotes: boolean } | null;
 type Form = { id: string; name: string; active: boolean; signups: number };
 type Event = { id: string; kind: "signup" | "open" | "click"; email: string; detail: string; status: string; result: string; attempts: number; at: string };
-type Key = { id: string; name: string; hint: string; createdAt: string; lastUsedAt: string | null; revoked: boolean };
+type Key = { id: string; name: string; hint: string; canSend: boolean; createdAt: string; lastUsedAt: string | null; revoked: boolean };
 
 const button = "inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60";
 const ghost = "inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 transition hover:border-indigo-300 disabled:opacity-60";
@@ -15,6 +15,8 @@ const input = "w-full rounded-md border border-slate-200 px-3 py-2 text-sm outli
 const card = "rounded-xl border border-slate-200 bg-white p-5";
 const when = (d: string | null) => (d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "never");
 const message = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong.");
+type Sent = { month: { sent: number; skipped: number; failed: number }; list: { id: string; source: string; from: string; to: string; subject: string; bulk: boolean; status: "sent" | "skipped" | "failed"; reason: string; createdAt: string }[] };
+const SENT_STATUS: Record<Sent["list"][number]["status"], string> = { sent: "text-emerald-700", skipped: "text-amber-700", failed: "text-red-600" };
 const KIND: Record<Event["kind"], string> = { signup: "Signup", open: "Opened", click: "Clicked" };
 
 /** Integrations: link the CRM (signups become leads, opens and clicks go
@@ -34,6 +36,8 @@ export default function IntegrationsPage() {
   const [imp, setImp] = useState({ listName: "", stage: "", tag: "", source: "", status: "" });
   const [keyName, setKeyName] = useState("CRM");
   const [newKey, setNewKey] = useState("");
+  const [keyCanSend, setKeyCanSend] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
 
   const load = useCallback(() => {
     apiGet<{ link: CrmLink; forms: Form[] }>("/api/integrations/crm")
@@ -45,6 +49,7 @@ export default function IntegrationsPage() {
       .catch((e) => setError(message(e)));
     apiGet<Event[]>("/api/integrations/crm/events").then(setEvents).catch(() => undefined);
     apiGet<Key[]>("/api/integrations/keys").then(setKeys).catch(() => undefined);
+    apiGet<Sent>("/api/integrations/sent").then(setSent).catch(() => undefined);
   }, []);
   useEffect(load, [load]);
 
@@ -262,12 +267,12 @@ export default function IntegrationsPage() {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
           <KeyRound size={18} /> API keys for our other apps
         </h2>
-        <p className="text-sm text-slate-500">Give a key to another app (e.g. the CRM&apos;s Connected apps → Email) so it can show the emails each lead got, opened and clicked.</p>
+        <p className="text-sm text-slate-500">Give a key to another app (e.g. the CRM&apos;s Connected apps → Email) so it can show the emails each lead got, opened and clicked. With “Can send email”, the CRM can also send its emails (to leads, mass emails) from your mailboxes here.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void run("key", async () => {
-              const r = await apiPost<{ key: string }>("/api/integrations/keys", { name: keyName });
+              const r = await apiPost<{ key: string }>("/api/integrations/keys", { name: keyName, canSend: keyCanSend });
               setNewKey(r.key);
               load();
             });
@@ -277,6 +282,10 @@ export default function IntegrationsPage() {
           <label className="space-y-1 text-sm">
             <span className="font-medium text-slate-700">Name</span>
             <input value={keyName} onChange={(e) => setKeyName(e.target.value)} maxLength={60} className={input} />
+          </label>
+          <label className="flex items-center gap-2 py-2 text-sm text-slate-700">
+            <input type="checkbox" checked={keyCanSend} onChange={(e) => setKeyCanSend(e.target.checked)} data-testid="key-can-send" />
+            Can send email
           </label>
           <button type="submit" disabled={!keyName.trim()} className={button}>
             New key
@@ -299,7 +308,7 @@ export default function IntegrationsPage() {
           {keys.map((k) => (
             <li key={k.id} className={`flex flex-wrap items-center gap-3 py-2 text-sm ${k.revoked ? "opacity-50" : ""}`}>
               <span className="flex-1">
-                <span className="font-medium text-slate-900">{k.name}</span> <span className="text-xs text-slate-500">emlk_…{k.hint} · last used {when(k.lastUsedAt)}</span>
+                <span className="font-medium text-slate-900">{k.name}</span> <span className="text-xs text-slate-500">emlk_…{k.hint} · {k.canSend ? "read & send email" : "read only"} · last used {when(k.lastUsedAt)}</span>
                 {k.revoked && <span className="ml-2 text-xs text-red-600">Turned off</span>}
               </span>
               {!k.revoked && (
@@ -311,6 +320,30 @@ export default function IntegrationsPage() {
           ))}
         </ul>
       </section>
+
+      {sent && (sent.list.length > 0 || keys.some((k) => k.canSend && !k.revoked)) && (
+        <section className={card}>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+            <Send size={18} /> Sent from other apps
+          </h2>
+          <p className="text-sm text-slate-500">
+            Emails the CRM (or another app with a “Can send email” key) sent from your mailboxes. This month: {sent.month.sent} sent · {sent.month.skipped} skipped · {sent.month.failed} failed.
+          </p>
+          <ul className="mt-3 divide-y divide-slate-100" data-testid="api-sent">
+            {sent.list.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm">
+                <span className={`w-16 font-medium ${SENT_STATUS[e.status]}`}>{e.status[0].toUpperCase() + e.status.slice(1)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="text-slate-900">{e.subject}</span> <span className="text-xs text-slate-500">to {e.to} · from {e.from} · {e.source}{e.bulk ? " · mass email" : ""}</span>
+                  {e.reason && <span className="block text-xs text-slate-500">{e.reason}</span>}
+                </span>
+                <span className="text-xs text-slate-400">{when(e.createdAt)}</span>
+              </li>
+            ))}
+            {sent.list.length === 0 && <li className="py-2 text-sm text-slate-500">Nothing sent yet.</li>}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

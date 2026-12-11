@@ -31,6 +31,9 @@ function getClient(): emaildp.EmailDPClient {
     { authenticationDetailsProvider: provider },
     { retryConfiguration: common.NoRetryConfigurationDetails }
   );
+  // Optional: a different submission endpoint (e.g. a private endpoint,
+  // or a local stand-in when testing).
+  if (process.env.OCI_EMAIL_ENDPOINT) cachedClient.endpoint = process.env.OCI_EMAIL_ENDPOINT;
   return cachedClient;
 }
 

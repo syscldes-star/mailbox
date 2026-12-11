@@ -101,6 +101,9 @@ export interface IEmailApiKey {
   name: string;
   hash: string;
   hint: string;
+  /** Can also send email (POST /api/v1/send), e.g. for the CRM's Email
+   * account. Off: read only. */
+  canSend: boolean;
   createdBy: string;
   lastUsedAt: Date | null;
   revokedAt: Date | null;
@@ -113,6 +116,7 @@ const EmailApiKeySchema = new Schema<IEmailApiKey>(
     name: { type: String, required: true, trim: true },
     hash: { type: String, required: true, unique: true },
     hint: { type: String, default: "" },
+    canSend: { type: Boolean, default: false },
     createdBy: { type: String, required: true },
     lastUsedAt: { type: Date, default: null },
     revokedAt: { type: Date, default: null },
@@ -121,3 +125,43 @@ const EmailApiKeySchema = new Schema<IEmailApiKey>(
 );
 
 export const EmailApiKey: Model<IEmailApiKey> = emailModel<IEmailApiKey>("EmailApiKey", EmailApiKeySchema);
+
+/** One email another app (the CRM) sent through this panel with
+ * POST /api/v1/send. Kept 400 days. */
+export interface IApiEmail {
+  _id: unknown;
+  workspaceId: string;
+  keyId: string;
+  /** The app that sent it, from the key's name (e.g. "CRM"). */
+  source: string;
+  from: string;
+  to: string;
+  subject: string;
+  /** Part of a mass email: unsubscribed addresses are skipped. */
+  bulk: boolean;
+  status: "sent" | "skipped" | "failed";
+  /** Skipped/failed: why. */
+  reason: string;
+  messageId: string;
+  createdAt: Date;
+}
+
+const ApiEmailSchema = new Schema<IApiEmail>(
+  {
+    workspaceId: { type: String, required: true },
+    keyId: { type: String, required: true },
+    source: { type: String, default: "" },
+    from: { type: String, required: true },
+    to: { type: String, required: true, lowercase: true },
+    subject: { type: String, default: "" },
+    bulk: { type: Boolean, default: false },
+    status: { type: String, enum: ["sent", "skipped", "failed"], required: true },
+    reason: { type: String, default: "" },
+    messageId: { type: String, default: "" },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+ApiEmailSchema.index({ workspaceId: 1, createdAt: -1 });
+ApiEmailSchema.index({ createdAt: 1 }, { expireAfterSeconds: 400 * 86_400 });
+
+export const ApiEmail: Model<IApiEmail> = emailModel<IApiEmail>("ApiEmail", ApiEmailSchema);
