@@ -47,6 +47,13 @@ export default function DomainsPage() {
   const [checkKey, setCheckKey] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Owner and admins manage domains; everyone else only looks. */
+  const [canManage, setCanManage] = useState(false);
+  useEffect(() => {
+    apiGet<{ role: string }>("/api/auth/me")
+      .then((me) => setCanManage(me.role === "owner" || me.role === "admin"))
+      .catch(() => undefined);
+  }, []);
 
   async function domainAction(d: string, action: "check" | "return_path") {
     setBusy(d + action);
@@ -123,17 +130,19 @@ export default function DomainsPage() {
             records to add.
           </p>
         </div>
-        <button
-          onClick={() => setShowForm((v) => !v)}
-          className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
-        >
-          <Plus size={16} />
-          Provision Domain
-        </button>
+        {canManage && (
+          <button
+            onClick={() => setShowForm((v) => !v)}
+            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+          >
+            <Plus size={16} />
+            Provision Domain
+          </button>
+        )}
       </div>
 
       {/* Provision form, toggled */}
-      {showForm && (
+      {canManage && showForm && (
         <form
           onSubmit={handleSubmit}
           className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
@@ -266,7 +275,7 @@ export default function DomainsPage() {
                 )}
 
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {(waiting || failed) && (
+                  {canManage && (waiting || failed) && (
                     <button
                       onClick={() => domainAction(state.domain, "check")}
                       disabled={busy === state.domain + "check"}
@@ -276,7 +285,7 @@ export default function DomainsPage() {
                       {failed ? "Retry" : "Check now"}
                     </button>
                   )}
-                  {allDone && !returnPathStarted && (
+                  {canManage && allDone && !returnPathStarted && (
                     <button
                       onClick={() => domainAction(state.domain, "return_path")}
                       disabled={busy === state.domain + "return_path"}

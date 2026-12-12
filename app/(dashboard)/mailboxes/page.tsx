@@ -44,6 +44,13 @@ export default function MailboxesPage() {
   const [confirmingReset, setConfirmingReset] = useState<string | null>(null);
   const [resettingUsername, setResettingUsername] = useState<string | null>(null);
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
+  /** Owner and admins manage mailboxes; everyone else only looks. */
+  const [canManage, setCanManage] = useState(false);
+  useEffect(() => {
+    apiGet<{ role: string }>("/api/auth/me")
+      .then((me) => setCanManage(me.role === "owner" || me.role === "admin"))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     apiGet<ProvisioningState[]>("/api/email/domains")
@@ -167,9 +174,11 @@ export default function MailboxesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold text-slate-900">Mailboxes</h1>
-          <p className="mt-1 text-sm text-slate-500">Manage mailboxes for your provisioned domains.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {canManage ? "Manage mailboxes for your provisioned domains." : "Your domains' mailboxes. Only the workspace owner and admins can add, change or delete them."}
+          </p>
         </div>
-        {domains.length > 0 && (
+        {canManage && domains.length > 0 && (
           <button
             onClick={() => setShowForm((v) => !v)}
             className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
@@ -210,7 +219,7 @@ export default function MailboxesPage() {
             </div>
           </div>
 
-          {showForm && (
+          {canManage && showForm && (
             <form
               onSubmit={handleCreate}
               className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
@@ -297,6 +306,7 @@ export default function MailboxesPage() {
                           </div>
                         ) : (
                           <button
+                            disabled={!canManage}
                             onClick={() => startEditingName(mb)}
                             className="group flex items-center gap-1.5 text-left hover:text-slate-700"
                           >
@@ -335,6 +345,7 @@ export default function MailboxesPage() {
                           </div>
                         ) : (
                           <button
+                            disabled={!canManage}
                             onClick={() => startEditingRecoveryEmail(mb)}
                             className="group flex items-center gap-1.5 text-left hover:text-slate-700"
                           >
@@ -404,7 +415,7 @@ export default function MailboxesPage() {
                               <X size={14} />
                             </button>
                           </div>
-                        ) : (
+                        ) : canManage ? (
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => setConfirmingReset(mb.username)}
@@ -421,7 +432,7 @@ export default function MailboxesPage() {
                               <Trash2 size={14} />
                             </button>
                           </div>
-                        )}
+                        ) : null}
                       </td>
                     </tr>
                     {revealedPasswords[mb.username] && (
