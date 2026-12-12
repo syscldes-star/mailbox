@@ -5,7 +5,7 @@
 
 import { NextRequest } from "next/server";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { EmailSettings } from "@/lib/models/EmailSettings";
 import { getEmailSettings } from "@/lib/bulk-email/settings";
 
@@ -25,7 +25,9 @@ export async function PUT(req: NextRequest) {
     return apiError("Only admins and owners can change Bulk Email settings.", 403);
   }
 
-  const { postalAddress } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { postalAddress } = jsonBody;
   const update: Record<string, unknown> = {};
 
   if (postalAddress !== undefined) {

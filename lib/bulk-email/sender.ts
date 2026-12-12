@@ -131,13 +131,21 @@ export async function sendEmail(message: OutgoingEmail): Promise<SendResult> {
   }
 }
 
-/** Turns an OCI SDK error (a plain object, which logs as
- * "[object Object]") into a readable SendError. */
-function toSendError(err: unknown): SendError {
-  const e = (err ?? {}) as { statusCode?: number; serviceCode?: string; message?: string; opcRequestId?: string };
-  const status = e.statusCode;
+type OciErrorLike = { statusCode?: number; serviceCode?: string; message?: string; opcRequestId?: string };
+
+/** An OCI SDK error (a plain object, which shows as "[object Object]")
+ * or any other error as readable text: "404 NotAuthorizedOrNotFound ...". */
+export function ociErrorText(err: unknown): string {
+  const e = (err ?? {}) as OciErrorLike;
   const message = e.message || (err instanceof Error ? err.message : "") || JSON.stringify(err) || String(err);
-  const parts = [status && String(status), e.serviceCode, message].filter(Boolean).join(" ");
+  return [e.statusCode && String(e.statusCode), e.serviceCode, message].filter(Boolean).join(" ");
+}
+
+/** Turns an OCI SDK error into a readable SendError. */
+function toSendError(err: unknown): SendError {
+  const e = (err ?? {}) as OciErrorLike;
+  const status = e.statusCode;
+  const parts = ociErrorText(err);
   // 429 (rate limit), 5xx and network errors are worth retrying; 4xx
   // (bad address, unapproved sender, oversized message) will fail the
   // same way again.

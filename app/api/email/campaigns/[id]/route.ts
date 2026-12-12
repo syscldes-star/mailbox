@@ -9,7 +9,7 @@ import { NextRequest } from "next/server";
 import mongoose from "mongoose";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { visibleTo } from "@/lib/visibility";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { Campaign } from "@/lib/models/Campaign";
 import { EmailDraft } from "@/lib/models/EmailDraft";
 import { BulkEmailJob } from "@/lib/models/BulkEmailJob";
@@ -66,7 +66,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return apiError("Campaign not found.", 404);
 
-  const body = (await req.json()) as { name?: string; description?: string };
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const body = jsonBody as { name?: string; description?: string };
   const update: Record<string, string> = {};
   if (body.name !== undefined) {
     const name = String(body.name).trim().slice(0, 120);

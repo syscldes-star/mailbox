@@ -7,7 +7,7 @@ import { NextRequest } from "next/server";
 import mongoose from "mongoose";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { workVisibleTo } from "@/lib/visibility";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { BulkEmailJob } from "@/lib/models/BulkEmailJob";
 import { addRecipients, cleanRecipients, type IncomingRecipient } from "@/lib/bulk-email/recipient-store";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
@@ -27,7 +27,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!job) return apiError("Bulk send not found.", 404);
   if (job.status !== "preparing") return apiError("Recipients can only be added before the send starts.", 409);
 
-  const { recipients } = (await req.json()) as { recipients?: IncomingRecipient[] };
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { recipients } = jsonBody as { recipients?: IncomingRecipient[] };
   if (!Array.isArray(recipients) || recipients.length === 0) return apiError("No recipients in this batch.", 400);
   if (recipients.length > MAX_BATCH) return apiError(`Upload at most ${MAX_BATCH} recipients per batch.`, 400);
 

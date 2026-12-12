@@ -5,7 +5,7 @@
 
 import { NextRequest } from "next/server";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { checkLinks } from "@/lib/bulk-email/link-check";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
 
@@ -17,7 +17,9 @@ export async function POST(req: NextRequest) {
   if (!hasMinimumRole(auth.membership.role, MIN_SEND_ROLE)) {
     return apiError("Only managers, admins, and owners can check links.", 403);
   }
-  const { urls } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { urls } = jsonBody;
   if (!Array.isArray(urls)) return apiError("urls must be a list.", 400);
   const candidates = [...new Set(urls.map(String).filter((u) => /^https?:\/\//i.test(u) && !u.includes("{{")))];
   if (candidates.length > MAX_LINKS) return apiError(`Check at most ${MAX_LINKS} links at once.`, 400);

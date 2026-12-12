@@ -8,7 +8,7 @@ import { NextRequest } from "next/server";
 import mongoose from "mongoose";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { visibleTo } from "@/lib/visibility";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { ContactList, MAX_CONTACTS_PER_LIST } from "@/lib/models/ContactList";
 import { parseRecipients } from "@/lib/bulk-email/recipients";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
@@ -39,7 +39,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const list = await ContactList.findOne({ _id: id, ...visibleTo(auth) });
   if (!list) return apiError("List not found.", 404);
 
-  const { name, addText, removeEmails } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { name, addText, removeEmails } = jsonBody;
   let added = 0;
   let updated = 0;
   let removed = 0;

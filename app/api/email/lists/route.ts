@@ -7,7 +7,7 @@
 import { NextRequest } from "next/server";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { visibleTo, withCreators } from "@/lib/visibility";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { ContactList, MAX_CONTACTS_PER_LIST } from "@/lib/models/ContactList";
 import { parseRecipients } from "@/lib/bulk-email/recipients";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
@@ -36,7 +36,9 @@ export async function POST(req: NextRequest) {
     return apiError("Only managers, admins, and owners can create lists.", 403);
   }
 
-  const { name, text } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { name, text } = jsonBody;
   const trimmedName = String(name ?? "").trim().slice(0, 120);
   if (!trimmedName) return apiError("Give the list a name.", 400);
 

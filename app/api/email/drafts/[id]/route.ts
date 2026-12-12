@@ -8,7 +8,7 @@ import { NextRequest } from "next/server";
 import mongoose from "mongoose";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { workVisibleTo } from "@/lib/visibility";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { EmailDraft } from "@/lib/models/EmailDraft";
 import { cleanDraftInput, type DraftInput } from "@/lib/bulk-email/drafts";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
@@ -42,7 +42,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return apiError("Draft not found.", 404);
 
-  const result = await cleanDraftInput(auth!, (await req.json()) as DraftInput);
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const result = await cleanDraftInput(auth!, jsonBody as DraftInput);
   if ("error" in result) return apiError(result.error!, 400);
   // Fields left empty are cleared, so the saved draft matches Compose exactly.
   const set = Object.fromEntries(Object.entries(result.value).filter(([, v]) => v !== undefined));

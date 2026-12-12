@@ -6,7 +6,7 @@
 
 import { NextRequest } from "next/server";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { EmailSuppression, SUPPRESSION_REASONS, type SuppressionReason } from "@/lib/models/EmailSuppression";
 import { isValidEmail } from "@/lib/bulk-email/recipients";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
@@ -61,7 +61,9 @@ export async function POST(req: NextRequest) {
     return apiError("Only managers, admins, and owners can edit the do-not-email list.", 403);
   }
 
-  const { emails, note } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { emails, note } = jsonBody;
   const candidates = String(emails ?? "")
     .split(/[\s,;]+/)
     .map((e) => e.trim().toLowerCase().replace(/^<|>$/g, ""))
