@@ -20,6 +20,7 @@ import { allow, publicPage, sendConfirmationEmail, signConfirmToken, verifyFormE
 import { ContactList } from "@/lib/models/ContactList";
 import { getEmailSettings } from "@/lib/bulk-email/settings";
 import { publicBaseUrl } from "@/lib/bulk-email/access";
+import { getRequestIp } from "@/lib/requestIp";
 
 type Params = { params: Promise<{ formId: string }> };
 
@@ -153,7 +154,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     return alreadySubscribedPage(form, email);
   }
 
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  const ip = getRequestIp(req);
   if (!allow(`ip:${ip}`, 20, 60 * 60 * 1000) || !allow(`form:${formId}`, 500, 60 * 60 * 1000)) {
     return reply(false, "Too many signups from here -- please try again later.", 429);
   }
