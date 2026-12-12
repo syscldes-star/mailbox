@@ -16,11 +16,14 @@ import { SignupForm } from "@/lib/models/SignupForm";
 import { EmailSuppression } from "@/lib/models/EmailSuppression";
 import { isValidEmail } from "@/lib/bulk-email/recipients";
 import { escapeHtml } from "@/lib/bulk-email/template";
-import { allow, publicPage, sendConfirmationEmail, signConfirmToken, verifyFormEmail } from "@/lib/bulk-email/subscribe";
+import { publicPage, sendConfirmationEmail, signConfirmToken, verifyFormEmail } from "@/lib/bulk-email/subscribe";
+import { hitRateLimit } from "@/lib/rateLimit";
 import { ContactList } from "@/lib/models/ContactList";
 import { getEmailSettings } from "@/lib/bulk-email/settings";
 import { publicBaseUrl } from "@/lib/bulk-email/access";
 import { getRequestIp } from "@/lib/requestIp";
+
+const HOUR = 60 * 60 * 1000;
 
 type Params = { params: Promise<{ formId: string }> };
 
@@ -155,12 +158,14 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 
   const ip = getRequestIp(req);
-  if (!allow(`ip:${ip}`, 20, 60 * 60 * 1000) || !allow(`form:${formId}`, 500, 60 * 60 * 1000)) {
+  // Counted in the database, so the limits hold across restarts and
+  // every server instance.
+  if (!(await hitRateLimit(`signup:ip:${ip}`, 20, HOUR)) || !(await hitRateLimit(`signup:form:${formId}`, 500, HOUR))) {
     return reply(false, "Too many signups from here -- please try again later.", 429);
   }
   // Silently cap confirmation emails per address (stops using the form
   // to flood someone's inbox).
-  if (!allow(`email:${email}`, 3, 24 * 60 * 60 * 1000)) {
+  if (!(await hitRateLimit(`signup:email:${email}`, 3, 24 * HOUR))) {
     console.warn(`[signup] no confirmation sent to ${email} (form ${formId}): already sent 3 in the last 24 hours`);
     return reply(true, confirmMessage);
   }
