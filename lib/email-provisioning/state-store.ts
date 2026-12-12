@@ -62,7 +62,7 @@ export async function saveState(state: ProvisioningState): Promise<void> {
       returnPathCnameName: state.returnPathCnameName,
       returnPathCnameValue: state.returnPathCnameValue,
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: "after" }
   );
 }
 

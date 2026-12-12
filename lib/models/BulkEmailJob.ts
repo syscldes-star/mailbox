@@ -5,7 +5,7 @@
 // is kept up to date as they're sent, opened and clicked, so listing
 // sends never has to scan every recipient.
 
-import { Schema, type Document, type Model } from "mongoose";
+import { Schema, type Document, type Model, type Types } from "mongoose";
 import { emailModel } from "../db/mongodb";
 
 export type { IBulkRecipient, RecipientStatus } from "./BulkRecipient";
@@ -126,7 +126,7 @@ BulkEmailJobSchema.index({ workspaceId: 1, campaignId: 1, createdAt: -1 });
 export const BulkEmailJob: Model<IBulkEmailJob> = emailModel<IBulkEmailJob>("BulkEmailJob", BulkEmailJobSchema);
 
 /** Adjusts a job's running totals, e.g. incCounts(id, { sent: 1 }). */
-export function incCounts(jobId: unknown, delta: Partial<JobCounts>, extra: Record<string, unknown> = {}) {
+export function incCounts(jobId: string | Types.ObjectId, delta: Partial<JobCounts>, extra: Record<string, unknown> = {}) {
   const inc = Object.fromEntries(Object.entries(delta).filter(([, v]) => v).map(([k, v]) => [`counts.${k}`, v]));
   if (Object.keys(inc).length === 0 && Object.keys(extra).length === 0) return Promise.resolve();
   return BulkEmailJob.updateOne(

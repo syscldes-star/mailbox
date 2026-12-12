@@ -43,8 +43,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       draft === "all"
         ? {}
         : draft === "not_opened"
-          ? { status: "sent", openedAt: null }
-          : { status: "sent", clickedAt: null };
+          ? { status: "sent" as const, openedAt: null }
+          : { status: "sent" as const, clickedAt: null };
     const recipients = await BulkRecipient.find({ jobId: job._id, ...filter }).sort({ index: 1 }).select("email name vars").lean();
     return apiSuccess({
       fromDomain: job.fromDomain,

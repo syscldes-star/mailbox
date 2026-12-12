@@ -11,7 +11,7 @@ export async function hitRateLimit(key: string, limit: number, windowMs: number)
     RateLimit.findOneAndUpdate(
       { key },
       { $inc: { count: 1 }, $setOnInsert: { resetAt: new Date(now.getTime() + windowMs) } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
   let entry;
   try {

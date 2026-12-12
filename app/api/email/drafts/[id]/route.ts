@@ -52,7 +52,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const updated = await EmailDraft.findOneAndUpdate(
     { _id: id, ...(await workVisibleTo(auth!)) },
     { $set: { ...set, updatedBy: auth!.userId }, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
-    { new: true, projection: { updatedAt: 1 } }
+    { returnDocument: "after", projection: { updatedAt: 1 } }
   ).lean();
   if (!updated) return apiError("Draft not found.", 404);
   return apiSuccess({ id, updatedAt: updated.updatedAt }, "Draft saved.");

@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const limit = Math.min(100, Math.max(1, Number(req.nextUrl.searchParams.get("limit")) || 50));
   const list = await BulkRecipient.find({ workspaceId: k.key.workspaceId, email }).sort({ _id: -1 }).limit(limit).lean();
   const jobs = new Map((await BulkEmailJob.find({ _id: { $in: list.map((r) => r.jobId) } }).select("subject campaignId fromLocalPart fromDomain createdAt").lean()).map((j) => [String(j._id), j]));
-  const campaigns = new Map((await Campaign.find({ _id: { $in: [...jobs.values()].map((j) => j.campaignId).filter(Boolean) } }).select("name").lean()).map((c) => [String(c._id), c.name]));
+  const campaigns = new Map((await Campaign.find({ _id: { $in: [...jobs.values()].map((j) => j.campaignId).filter((c): c is string => !!c) } }).select("name").lean()).map((c) => [String(c._id), c.name]));
   return NextResponse.json({
     data: list.map((r) => {
       const job = jobs.get(String(r.jobId));

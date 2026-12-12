@@ -58,7 +58,7 @@ export async function PATCH(req: NextRequest) {
   if (Array.isArray(body?.offForms)) set.offForms = body.offForms.filter((x): x is string => typeof x === "string" && /^[a-f0-9]{24}$/i.test(x)).slice(0, 500);
   if (Object.keys(set).length === 0) return apiError("Nothing to change.");
   await connectToDatabase();
-  const link = await CrmLink.findOneAndUpdate({ workspaceId: auth.workspaceId }, { $set: set }, { new: true }).lean();
+  const link = await CrmLink.findOneAndUpdate({ workspaceId: auth.workspaceId }, { $set: set }, { returnDocument: "after" }).lean();
   if (!link) return apiError("Link the CRM first.", 404);
   return apiSuccess({ link: view(link) });
 }
