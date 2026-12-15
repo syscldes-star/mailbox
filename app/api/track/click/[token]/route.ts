@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   try {
     await connectToDatabase();
     const now = new Date();
-    const sent = { jobId: parsed.jobId, index: parsed.index, status: "sent" };
+    const sent = { jobId: parsed.jobId, index: parsed.index, status: "sent" as const };
     await BulkRecipient.updateOne(sent, {
       $inc: { clickCount: 1 },
       $set: { lastClickedAt: now },

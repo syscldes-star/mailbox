@@ -7,7 +7,7 @@ import { NextRequest } from "next/server";
 import mongoose from "mongoose";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { visibleTo } from "@/lib/visibility";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { EmailTemplate } from "@/lib/models/EmailTemplate";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
 
@@ -28,7 +28,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return apiError("Template not found.", 404);
 
-  const { name, subject, preheader, bodyHtml } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { name, subject, preheader, bodyHtml } = jsonBody;
   const update: Record<string, unknown> = {};
   if (name !== undefined) {
     const trimmed = String(name).trim().slice(0, 120);

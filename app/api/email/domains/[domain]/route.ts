@@ -9,7 +9,7 @@
 
 import { NextRequest } from "next/server";
 import { waitUntil } from "@vercel/functions";
-import { requireAuth } from "@/lib/api/requireAuth";
+import { hasMinimumRole, requireAuth } from "@/lib/api/requireAuth";
 import { apiSuccess, apiError } from "@/lib/api/response";
 import { loadState, saveState } from "@/lib/email-provisioning/state-store";
 import { provisionDomainEmail } from "@/lib/email-provisioning/provision-domain";
@@ -33,6 +33,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 export async function POST(req: NextRequest, { params }: Params) {
   const auth = await requireAuth();
   if (!auth) return apiError("Not authenticated.", 401);
+  if (!hasMinimumRole(auth.membership.role, "admin")) return apiError("Only the workspace owner and admins can set up domains.", 403);
   const state = await ownState((await params).domain, auth.workspaceId);
   if (!state) return apiError("Domain not found for this workspace.", 404);
 

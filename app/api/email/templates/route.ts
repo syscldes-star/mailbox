@@ -7,7 +7,7 @@ import { NextRequest } from "next/server";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { visibleTo, withCreators } from "@/lib/visibility";
 import { logWork } from "@/lib/activity";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { EmailTemplate } from "@/lib/models/EmailTemplate";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
 
@@ -32,7 +32,9 @@ export async function POST(req: NextRequest) {
     return apiError("Only managers, admins, and owners can save templates.", 403);
   }
 
-  const { name, subject, preheader, bodyHtml } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { name, subject, preheader, bodyHtml } = jsonBody;
   const trimmedName = String(name ?? "").trim().slice(0, 120);
   if (!trimmedName) return apiError("Give the template a name.", 400);
   if (!bodyHtml || String(bodyHtml).length > MAX_BODY_LENGTH) return apiError("Template body is empty or too large.", 400);

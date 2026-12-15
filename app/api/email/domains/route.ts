@@ -6,7 +6,7 @@
 
 import { NextRequest } from "next/server";
 import { waitUntil } from "@vercel/functions";
-import { requireAuth } from "@/lib/api/requireAuth";
+import { hasMinimumRole, requireAuth } from "@/lib/api/requireAuth";
 import { logWork } from "@/lib/activity";
 import { apiSuccess, apiError } from "@/lib/api/response";
 import { provisionDomainEmail } from "@/lib/email-provisioning/provision-domain";
@@ -26,6 +26,9 @@ export async function GET() {
   if (!auth) return apiError("Not authenticated.", 401);
 
   const states = await loadStatesForWorkspace(auth.workspaceId);
+  // Only the owner and admins are shown the first mailbox's password;
+  // anyone else loading this list doesn't use up the one-time reveal.
+  const mayReveal = hasMinimumRole(auth.membership.role, "admin");
 
   const result = await Promise.all(
     states.map(async ({ defaultMailboxPassword, defaultMailboxPasswordRevealed, ...rest }) => {
@@ -33,7 +36,7 @@ export async function GET() {
       // mailbox actually finished, regardless of how many retries it
       // took to get there. After this, it's stripped from every future
       // response, same as an API key shown only at creation time.
-      const justCompleted = rest.steps.mailcow_mailbox === "done" && !defaultMailboxPasswordRevealed;
+      const justCompleted = mayReveal && rest.steps.mailcow_mailbox === "done" && !defaultMailboxPasswordRevealed;
       if (justCompleted) {
         await markPasswordRevealed(rest.domain);
         return { ...rest, defaultMailboxPassword };
@@ -50,8 +53,10 @@ const DOMAIN_PATTERN = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[
 export async function POST(req: NextRequest) {
   const auth = await requireAuth();
   if (!auth) return apiError("Not authenticated.", 401);
+  if (!hasMinimumRole(auth.membership.role, "admin")) return apiError("Only the workspace owner and admins can set up domains.", 403);
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body) return apiError("Request body must be valid JSON.", 400);
   const domain = String(body.domain ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
   const defaultMailboxLocalPart = String(body.defaultMailboxLocalPart ?? "").trim().toLowerCase();
   if (!domain || !defaultMailboxLocalPart) {

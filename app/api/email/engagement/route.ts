@@ -9,7 +9,7 @@
 import { NextRequest } from "next/server";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { workVisibleTo } from "@/lib/visibility";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { EmailSuppression } from "@/lib/models/EmailSuppression";
 import { cleanOptions, computeEngagement, SEGMENTS, type Segment } from "@/lib/bulk-email/engagement";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
@@ -50,7 +50,9 @@ export async function POST(req: NextRequest) {
   if (!hasMinimumRole(auth.membership.role, MIN_SEND_ROLE)) {
     return apiError("Only managers, admins, and owners can change who is emailed.", 403);
   }
-  const body = (await req.json()) as { action?: string; days?: number; minSends?: number };
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const body = jsonBody as { action?: string; days?: number; minSends?: number };
   if (body.action !== "stop_inactive") return apiError("Unknown action.", 400);
 
   const options = cleanOptions(body);

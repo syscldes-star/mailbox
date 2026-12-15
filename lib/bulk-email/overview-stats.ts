@@ -206,7 +206,7 @@ export async function overviewStats({ workspaceId, jobScope, listScope, days, ca
   const shown = [...new Map([...bestOpen, ...bestClick, ...mostUnsub].map((j) => [String(j._id), j])).values()];
   const [bodies, campaigns] = await Promise.all([
     BulkEmailJob.find({ _id: { $in: shown.map((j) => j._id) } }).select("bodyHtml").lean(),
-    Campaign.find({ workspaceId, _id: { $in: shown.map((j) => j.campaignId).filter((c) => c && mongoose.isValidObjectId(c)) } })
+    Campaign.find({ workspaceId, _id: { $in: shown.map((j) => j.campaignId).filter((c): c is string => !!c && mongoose.isValidObjectId(c)) } })
       .select("name")
       .lean(),
   ]);

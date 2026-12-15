@@ -6,5 +6,5 @@ import { emailKeyAuth } from "@/lib/integrations/guard";
 export async function GET(req: NextRequest) {
   const k = await emailKeyAuth(req);
   if (!k) return NextResponse.json({ error: "Invalid API key." }, { status: 401 });
-  return NextResponse.json({ app: "email", workspace: { id: k.key.workspaceId, name: k.workspaceName }, key: { name: k.key.name, scope: "read" } });
+  return NextResponse.json({ app: "email", workspace: { id: k.key.workspaceId, name: k.workspaceName }, key: { name: k.key.name, scope: k.key.canSend ? "send" : "read" } });
 }

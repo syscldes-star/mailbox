@@ -6,12 +6,15 @@
 // Runs the pipeline in the background and responds immediately.
 
 import { NextRequest, NextResponse } from "next/server";
+import { readJsonObject } from "@/lib/api/response";
 import { waitUntil } from "@vercel/functions";
 import { provisionDomainEmail } from "@/lib/email-provisioning/provision-domain";
 import { loadState, saveState } from "@/lib/email-provisioning/state-store";
 
 export async function POST(req: NextRequest) {
-  const { domain, customerId, defaultMailboxLocalPart } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
+  const { domain, customerId, defaultMailboxLocalPart } = jsonBody;
 
   if (!domain || !customerId || !defaultMailboxLocalPart) {
     return NextResponse.json(

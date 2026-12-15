@@ -7,6 +7,7 @@ import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { apiSuccess, apiError } from "@/lib/api/response";
 import { syncBounces } from "@/lib/bulk-email/bounces";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
+import { ociErrorText } from "@/lib/bulk-email/sender";
 
 export async function POST() {
   const auth = await requireAuth();
@@ -18,6 +19,6 @@ export async function POST() {
     const result = await syncBounces();
     return apiSuccess(result, "Bounce check finished.");
   } catch (err) {
-    return apiError(`Bounce check failed: ${err instanceof Error ? err.message : String(err)}`, 502);
+    return apiError(`Bounce check failed: ${ociErrorText(err)}`, 502);
   }
 }

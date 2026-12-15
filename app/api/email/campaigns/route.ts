@@ -6,7 +6,7 @@
 import { NextRequest } from "next/server";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { visibleTo, withCreators } from "@/lib/visibility";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { Campaign } from "@/lib/models/Campaign";
 import { campaignStats } from "@/lib/bulk-email/campaigns";
 import { MIN_SEND_ROLE } from "@/lib/bulk-email/access";
@@ -43,7 +43,9 @@ export async function POST(req: NextRequest) {
   if (!hasMinimumRole(auth.membership.role, MIN_SEND_ROLE)) {
     return apiError("Only managers, admins, and owners can create campaigns.", 403);
   }
-  const body = (await req.json()) as { name?: string; description?: string };
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const body = jsonBody as { name?: string; description?: string };
   const name = String(body.name ?? "").trim().slice(0, 120);
   if (!name) return apiError("Give the campaign a name.", 400);
   const campaign = await Campaign.create({

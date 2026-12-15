@@ -15,7 +15,7 @@ import mongoose from "mongoose";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { workVisibleTo } from "@/lib/visibility";
 import { logWork } from "@/lib/activity";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { BulkEmailJob } from "@/lib/models/BulkEmailJob";
 import { BulkRecipient } from "@/lib/models/BulkRecipient";
 import { resumeStaleJobs, startBulkJob } from "@/lib/bulk-email/process-job";
@@ -43,8 +43,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       draft === "all"
         ? {}
         : draft === "not_opened"
-          ? { status: "sent", openedAt: null }
-          : { status: "sent", clickedAt: null };
+          ? { status: "sent" as const, openedAt: null }
+          : { status: "sent" as const, clickedAt: null };
     const recipients = await BulkRecipient.find({ jobId: job._id, ...filter }).sort({ index: 1 }).select("email name vars").lean();
     return apiSuccess({
       fromDomain: job.fromDomain,
@@ -87,7 +87,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return apiError("Bulk send not found.", 404);
-  const { action } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { action } = jsonBody;
 
   if (action === "start") {
     const job = await BulkEmailJob.findOne({ _id: id, ...(await workVisibleTo(auth!)) }).select("status scheduledAt counts subject").lean();

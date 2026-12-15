@@ -12,7 +12,7 @@ import mongoose from "mongoose";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
 import { workVisibleTo } from "@/lib/visibility";
 import { logWork } from "@/lib/activity";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { BulkEmailJob } from "@/lib/models/BulkEmailJob";
 import { User } from "@/lib/models/User";
 import { isValidEmail } from "@/lib/bulk-email/recipients";
@@ -99,7 +99,9 @@ export async function POST(req: NextRequest) {
     return apiError("Only managers, admins, and owners can send bulk email.", 403);
   }
 
-  const body = (await req.json()) as CreateBody;
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const body = jsonBody as CreateBody;
   const fromDomain = body.fromDomain?.trim().toLowerCase();
   const fromLocalPart = body.fromLocalPart?.trim().toLowerCase();
   const subject = body.subject?.trim();

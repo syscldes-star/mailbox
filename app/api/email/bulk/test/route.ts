@@ -6,7 +6,7 @@
 
 import { NextRequest } from "next/server";
 import { requireAuth, hasMinimumRole } from "@/lib/api/requireAuth";
-import { apiSuccess, apiError } from "@/lib/api/response";
+import { apiSuccess, apiError, readJsonObject } from "@/lib/api/response";
 import { isValidEmail } from "@/lib/bulk-email/recipients";
 import { buildMessage } from "@/lib/bulk-email/process-job";
 import { sendEmail } from "@/lib/bulk-email/sender";
@@ -21,7 +21,9 @@ export async function POST(req: NextRequest) {
     return apiError("Only managers, admins, and owners can send bulk email.", 403);
   }
 
-  const { testEmail, fromDomain, fromLocalPart, fromName, replyTo, subject, preheader, bodyHtml, sample, utm, attachmentIds } = await req.json();
+  const jsonBody = await readJsonObject<any>(req);
+  if (!jsonBody) return apiError("Request body must be valid JSON.", 400);
+  const { testEmail, fromDomain, fromLocalPart, fromName, replyTo, subject, preheader, bodyHtml, sample, utm, attachmentIds } = jsonBody;
   const to = String(testEmail ?? "").trim().toLowerCase();
   const domain = String(fromDomain ?? "").trim().toLowerCase();
   const localPart = String(fromLocalPart ?? "").trim().toLowerCase();

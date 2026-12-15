@@ -35,7 +35,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
     await connectToDatabase();
     const now = new Date();
     // Only count opens for recipients the email was actually sent to.
-    const sent = { jobId: parsed.jobId, index: parsed.index, status: "sent" };
+    const sent = { jobId: parsed.jobId, index: parsed.index, status: "sent" as const };
     await BulkRecipient.updateOne(sent, { $inc: { openCount: 1 }, $set: { lastOpenedAt: now } });
     const first = await BulkRecipient.updateOne({ ...sent, openedAt: null }, { $set: { openedAt: now } });
     if (first.modifiedCount === 1) {
