@@ -1,6 +1,6 @@
 // app/api/provision/route.ts
 //
-// Server-to-server route, protected by middleware.ts's internal-secret
+// Server-to-server route, protected by proxy.ts's internal-secret
 // check. Call this from `frontend` (or `site`, wherever domain
 // verification happens) the moment a customer's domain is verified.
 // Runs the pipeline in the background and responds immediately.
