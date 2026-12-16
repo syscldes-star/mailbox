@@ -1,4 +1,4 @@
-// middleware.ts
+// proxy.ts (called middleware.ts before Next.js 16)
 //
 // Only the server-to-server provisioning routes need the shared-secret
 // check -- those are called by `frontend`/`site` directly, with no user
@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const secret = req.headers.get("x-internal-secret");
   if (secret !== process.env.EMAIL_SERVICE_INTERNAL_SECRET) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });

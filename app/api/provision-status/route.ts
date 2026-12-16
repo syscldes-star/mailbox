@@ -1,6 +1,6 @@
 // app/api/provision-status/route.ts
 //
-// Server-to-server route, protected by middleware.ts's internal-secret
+// Server-to-server route, protected by proxy.ts's internal-secret
 // check. GET /api/provision-status?domain=customerdomain.com
 // `frontend` can poll this too, but the browser-facing equivalent for
 // this app's own UI is GET /api/email/domains (session-cookie protected).
