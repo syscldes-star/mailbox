@@ -8,9 +8,9 @@ export type AppId = "crm" | "email" | "messaging" | "website" | "whatsapp";
 
 export const ALL_APPS: { id: AppId; name: string; keyHelp: string; placeholder: string }[] = [
   { id: "crm", name: "CRM", keyHelp: "In the CRM: Settings → Sales Configuration → API & Integrations → New API key.", placeholder: "crmk_…" },
-  { id: "email", name: "Email", keyHelp: "In Email: Integrations → API keys for our other apps → New key.", placeholder: "emlk_…" },
+  { id: "email", name: "Email", keyHelp: "In Email: Integrations › API keys & webhooks → New key.", placeholder: "emlk_…" },
   { id: "messaging", name: "Messaging", keyHelp: "In Messaging: API access → new API key.", placeholder: "sk_live_…" },
-  { id: "website", name: "Website", keyHelp: "In Website: Integrations → API keys for our other apps → New key.", placeholder: "webk_…" },
+  { id: "website", name: "Website", keyHelp: "In Website: Integrations › API keys & webhooks → New key.", placeholder: "webk_…" },
   { id: "whatsapp", name: "WhatsApp", keyHelp: "In WhatsApp: Settings › API & webhooks → New key.", placeholder: "wak_…" },
 ];
 
