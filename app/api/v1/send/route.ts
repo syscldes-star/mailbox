@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { emailKeyAuth } from "@/lib/integrations/guard";
 import { emitHook } from "@/lib/integrations/hooks";
-import { ApiEmail } from "@/lib/integrations/models";
+import { ApiEmail, ApiSendRef } from "@/lib/integrations/models";
 import { EmailSuppression } from "@/lib/models/EmailSuppression";
 import { LOCAL_PART_PATTERN, senderProblem } from "@/lib/bulk-email/access";
 import { MAX_ATTACHMENTS_BYTES, MAX_ATTACHMENTS_PER_EMAIL } from "@/lib/bulk-email/attachments";
@@ -31,6 +31,7 @@ type Body = {
   bulk?: unknown;
   unsubscribeUrl?: unknown;
   attachments?: unknown;
+  reference?: unknown;
 };
 
 /** POST /api/v1/send -- sends one email from one of the workspace's
@@ -38,7 +39,8 @@ type Body = {
  * "Can send email").
  *
  * {from, fromName?, to, toName?, replyTo?, subject, html, text?, bulk?,
- *  unsubscribeUrl?, attachments?: [{filename, contentType, content (base64)}]}
+ *  unsubscribeUrl?, attachments?: [{filename, contentType, content (base64)}],
+ *  reference? (send once: the same reference again returns the first answer with duplicate: true)}
  *
  * Addresses that bounced or complained are never sent to. With bulk:
  * true (a mass email), addresses on the unsubscribe list are skipped too.
@@ -99,7 +101,26 @@ export async function POST(req: NextRequest) {
   const problem = await senderProblem(workspaceId, domain, localPart);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
-  const log = { workspaceId, keyId: String(k.key._id), source: k.key.name, from, to, subject, bulk };
+  // "Send once": the same reference again returns the first answer and never sends a second email.
+  const reference = typeof b.reference === "string" ? b.reference.trim() : "";
+  if (b.reference !== undefined && !/^[\w:.-]{1,100}$/.test(reference)) return NextResponse.json({ error: "`reference`: up to 100 letters, digits, _ : . or -." }, { status: 400 });
+  if (reference) {
+    try {
+      await ApiSendRef.create({ workspaceId, ref: reference });
+    } catch (err) {
+      if ((err as { code?: number }).code !== 11000) throw err;
+      const first = await ApiEmail.findOne({ workspaceId, reference }).sort({ createdAt: -1 }).lean();
+      if (!first || first.status === "failed") {
+        // A reference left behind by a send that never finished (over 10 minutes ago) is let go.
+        const stale = await ApiSendRef.deleteOne({ workspaceId, ref: reference, createdAt: { $lt: new Date(Date.now() - 10 * 60_000) } });
+        if (stale.deletedCount) return NextResponse.json({ error: "Try again: an earlier send with this reference didn't finish." }, { status: 409 });
+        return NextResponse.json({ error: "An email with this reference is being sent right now: check again in a minute." }, { status: 409 });
+      }
+      if (first.status === "sent") return NextResponse.json({ status: "sent", id: String(first._id), messageId: first.messageId, duplicate: true });
+      return NextResponse.json({ status: "skipped", reason: first.reason, duplicate: true });
+    }
+  }
+  const log = { workspaceId, keyId: String(k.key._id), source: k.key.name, from, to, subject, bulk, ...(reference ? { reference } : {}) };
   const suppressed = await EmailSuppression.findOne({ workspaceId, email: to }).select("reason").lean();
   if (suppressed && (bulk || ALWAYS_SKIP.includes(suppressed.reason))) {
     const reason = suppressed.reason === "unsubscribed" ? "They unsubscribed." : suppressed.reason === "bounced" ? "Emails to this address bounced." : suppressed.reason === "complained" ? "They reported an email as spam." : "The address is on your do-not-email list.";
@@ -129,6 +150,8 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const e = err instanceof SendError ? err : new SendError(String((err as Error)?.message ?? err), true);
     await ApiEmail.create({ ...log, status: "failed", reason: e.message.slice(0, 300) });
+    // Nothing went out: the same reference may be tried again.
+    if (reference) await ApiSendRef.deleteOne({ workspaceId, ref: reference });
     if (e.rateLimited) {
       const msg = e.rateLimited === "day" ? "Today's sending limit was reached: try again tomorrow." : "Sending too fast: try again in a minute.";
       return NextResponse.json({ error: msg, retry: e.rateLimited }, { status: 429 });

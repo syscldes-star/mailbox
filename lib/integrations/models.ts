@@ -104,6 +104,8 @@ export interface IEmailApiKey {
   /** Can also send email (POST /api/v1/send), e.g. for the CRM's Email
    * account. Off: read only. */
   canSend: boolean;
+  /** May add contacts to contact lists (POST /api/v1/lists/:id/contacts). */
+  canAddContacts: boolean;
   createdBy: string;
   lastUsedAt: Date | null;
   revokedAt: Date | null;
@@ -117,6 +119,7 @@ const EmailApiKeySchema = new Schema<IEmailApiKey>(
     hash: { type: String, required: true, unique: true },
     hint: { type: String, default: "" },
     canSend: { type: Boolean, default: false },
+    canAddContacts: { type: Boolean, default: false },
     createdBy: { type: String, required: true },
     lastUsedAt: { type: Date, default: null },
     revokedAt: { type: Date, default: null },
@@ -143,6 +146,8 @@ export interface IApiEmail {
   /** Skipped/failed: why. */
   reason: string;
   messageId: string;
+  /** The sending app's "send once" reference, if it gave one. */
+  reference?: string;
   createdAt: Date;
 }
 
@@ -158,6 +163,7 @@ const ApiEmailSchema = new Schema<IApiEmail>(
     status: { type: String, enum: ["sent", "skipped", "failed"], required: true },
     reason: { type: String, default: "" },
     messageId: { type: String, default: "" },
+    reference: { type: String },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
@@ -165,3 +171,23 @@ ApiEmailSchema.index({ workspaceId: 1, createdAt: -1 });
 ApiEmailSchema.index({ createdAt: 1 }, { expireAfterSeconds: 400 * 86_400 });
 
 export const ApiEmail: Model<IApiEmail> = emailModel<IApiEmail>("ApiEmail", ApiEmailSchema);
+
+/** "Send once": a reference taken before sending (POST /api/v1/send {reference}).
+ * The same reference again never sends a second email. Kept 30 days. */
+export interface IApiSendRef {
+  workspaceId: string;
+  ref: string;
+  emailId: string;
+  createdAt: Date;
+}
+const ApiSendRefSchema = new Schema<IApiSendRef>(
+  {
+    workspaceId: { type: String, required: true },
+    ref: { type: String, required: true },
+    emailId: { type: String, default: "" },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+ApiSendRefSchema.index({ workspaceId: 1, ref: 1 }, { unique: true });
+ApiSendRefSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 86_400 });
+export const ApiSendRef: Model<IApiSendRef> = emailModel<IApiSendRef>("ApiSendRef", ApiSendRefSchema);

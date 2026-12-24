@@ -9,7 +9,7 @@ import { Webhooks } from "./Webhooks";
 type CrmLink = { baseUrl: string; keyHint: string; status: "ok" | "failed"; lastCheckedAt: string | null; lastError: string; crmWorkspace: string; signupLeads: boolean; offForms: string[]; engagementNotes: boolean } | null;
 type Form = { id: string; name: string; active: boolean; signups: number };
 type Event = { id: string; kind: "signup" | "open" | "click"; email: string; detail: string; status: string; result: string; attempts: number; at: string };
-type Key = { id: string; name: string; hint: string; canSend: boolean; createdAt: string; lastUsedAt: string | null; revoked: boolean };
+type Key = { id: string; name: string; hint: string; canSend: boolean; canAddContacts?: boolean; createdAt: string; lastUsedAt: string | null; revoked: boolean };
 
 const button = "inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60";
 const ghost = "inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 transition hover:border-indigo-300 disabled:opacity-60";
@@ -39,6 +39,7 @@ export default function IntegrationsPage() {
   const [keyName, setKeyName] = useState("CRM");
   const [newKey, setNewKey] = useState("");
   const [keyCanSend, setKeyCanSend] = useState(false);
+  const [keyCanAdd, setKeyCanAdd] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
 
   const load = useCallback(() => {
@@ -269,12 +270,12 @@ export default function IntegrationsPage() {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
           <KeyRound size={18} /> API keys for our other apps
         </h2>
-        <p className="text-sm text-slate-500">Give a key to another app (e.g. the CRM&apos;s Connected apps → Email) so it can show the emails each lead got, opened and clicked. With “Can send email”, the CRM can also send its emails (to leads, mass emails) from your mailboxes here.</p>
+        <p className="text-sm text-slate-500">Give a key to another app (e.g. the CRM&apos;s Connected apps → Email) so it can show the emails each lead got, opened and clicked. With “Can send email”, the CRM can also send its emails (to leads, mass emails) from your mailboxes here; with “Can add contacts to lists”, the Website and WhatsApp panels can add people to your contact lists.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void run("key", async () => {
-              const r = await apiPost<{ key: string }>("/api/integrations/keys", { name: keyName, canSend: keyCanSend });
+              const r = await apiPost<{ key: string }>("/api/integrations/keys", { name: keyName, canSend: keyCanSend, canAddContacts: keyCanAdd });
               setNewKey(r.key);
               load();
             });
@@ -288,6 +289,10 @@ export default function IntegrationsPage() {
           <label className="flex items-center gap-2 py-2 text-sm text-slate-700">
             <input type="checkbox" checked={keyCanSend} onChange={(e) => setKeyCanSend(e.target.checked)} data-testid="key-can-send" />
             Can send email
+          </label>
+          <label className="flex items-center gap-2 py-2 text-sm text-slate-700">
+            <input type="checkbox" checked={keyCanAdd} onChange={(e) => setKeyCanAdd(e.target.checked)} data-testid="key-can-add" />
+            Can add contacts to lists
           </label>
           <button type="submit" disabled={!keyName.trim()} className={button}>
             New key
@@ -310,7 +315,7 @@ export default function IntegrationsPage() {
           {keys.map((k) => (
             <li key={k.id} className={`flex flex-wrap items-center gap-3 py-2 text-sm ${k.revoked ? "opacity-50" : ""}`}>
               <span className="flex-1">
-                <span className="font-medium text-slate-900">{k.name}</span> <span className="text-xs text-slate-500">emlk_…{k.hint} · {k.canSend ? "read & send email" : "read only"} · last used {when(k.lastUsedAt)}</span>
+                <span className="font-medium text-slate-900">{k.name}</span> <span className="text-xs text-slate-500">emlk_…{k.hint} · {[k.canSend ? "read & send email" : "read", k.canAddContacts ? "add contacts to lists" : ""].filter(Boolean).join(" · ")} · last used {when(k.lastUsedAt)}</span>
                 {k.revoked && <span className="ml-2 text-xs text-red-600">Turned off</span>}
               </span>
               {!k.revoked && (
