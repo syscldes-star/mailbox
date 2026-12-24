@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
-import { request } from "node:https";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 
 /** IPv4 text → 4 bytes, or null. Only plain dotted decimal (URL parsing already turns 0x7f.1 etc. into this form). */
@@ -85,7 +86,9 @@ export function isPrivateAddress(ip: string): boolean {
 }
 
 /** `timeoutMs`: default 10 s, at most 60 s (AI providers can take a while to answer). */
-export type SafeInit = { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number };
+/** `allowHttp`: also plain http:// (public addresses still only), for checking links people put on pages.
+ * `maxBytes`: how much of the answer to keep (default 1 MB, at most 50 MB), e.g. for images. */
+export type SafeInit = { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number; allowHttp?: boolean; maxBytes?: number };
 
 const MAX_BODY = 1024 * 1024; // the callers only need the status and a short error text
 
@@ -101,7 +104,8 @@ export async function safeFetch(url: string, init: SafeInit = {}): Promise<Respo
   } catch {
     throw new Error("Not a valid URL");
   }
-  if (u.protocol !== "https:") throw new Error("Only https:// URLs are allowed");
+  const plain = u.protocol === "http:" && init.allowHttp === true;
+  if (u.protocol !== "https:" && !plain) throw new Error(init.allowHttp ? "Only http:// and https:// URLs are allowed" : "Only https:// URLs are allowed");
   if (u.username || u.password) throw new Error("URLs with a username/password aren't allowed");
   const host = u.hostname.replace(/^\[|\]$/g, "");
   const literal = isIP(host);
@@ -115,26 +119,29 @@ export async function safeFetch(url: string, init: SafeInit = {}): Promise<Respo
   }) as unknown as LookupFunction;
 
   const body = init.body ?? "";
+  const ms = Math.min(60_000, Math.max(1_000, init.timeoutMs ?? 10_000));
+  const limit = Math.min(50 * 1024 * 1024, Math.max(1, init.maxBytes ?? MAX_BODY));
+  const request = plain ? httpRequest : httpsRequest;
   return new Promise<Response>((resolve, reject) => {
     const req = request(
       {
         host: host,
-        servername: literal ? undefined : host,
-        port: u.port || 443,
+        servername: literal || plain ? undefined : host,
+        port: u.port || (plain ? 80 : 443),
         path: u.pathname + u.search,
         method: init.method ?? "GET",
         headers: { ...init.headers, ...(body ? { "Content-Length": String(Buffer.byteLength(body)) } : {}) },
         lookup: pinnedLookup,
-        signal: AbortSignal.timeout(Math.min(60_000, Math.max(1_000, init.timeoutMs ?? 10_000))),
+        signal: AbortSignal.timeout(ms),
       },
       (res) => {
         const chunks: Buffer[] = [];
         let size = 0;
         res.on("data", (c: Buffer) => {
-          if (size >= MAX_BODY) return;
+          if (size >= limit) return;
           chunks.push(c);
           size += c.length;
-          if (size >= MAX_BODY) res.destroy();
+          if (size >= limit) res.destroy();
         });
         const done = () => {
           const headers = new Headers();
@@ -144,14 +151,19 @@ export async function safeFetch(url: string, init: SafeInit = {}): Promise<Respo
           }
           const status = res.statusCode ?? 502;
           const nullBody = status === 204 || status === 205 || status === 304;
-          resolve(new Response(nullBody ? null : Buffer.concat(chunks).subarray(0, MAX_BODY), { status: status < 200 || status > 599 ? 502 : status, headers }));
+          resolve(new Response(nullBody ? null : Buffer.concat(chunks).subarray(0, limit), { status: status < 200 || status > 599 ? 502 : status, headers }));
         };
         res.on("end", done);
         res.on("close", done); // also after destroy() at the size cap; resolve() ignores the second call
         res.on("error", reject);
       },
     );
-    req.on("error", (e) => reject(e.name === "AbortError" ? new Error("No answer in 10 seconds (timeout)") : e));
+    req.on("error", (e) => {
+      if (e.name !== "AbortError" && e.name !== "TimeoutError") return reject(e);
+      const t = new Error(`No answer in ${Math.round(ms / 1000)} seconds (timeout)`);
+      t.name = "TimeoutError";
+      reject(t);
+    });
     req.end(body || undefined);
   });
 }
@@ -181,5 +193,24 @@ export async function linkFetch(input: string | URL | Request, init: RequestInit
     if (/timeout/i.test(err.message)) err.name = "TimeoutError";
     else if (/private network/i.test(err.message)) err.message = "that address is on a private network";
     throw err;
+  }
+}
+
+/**
+ * safeFetch that follows up to `maxRedirects` redirects by hand, checking every new address again (public only).
+ * Returns the last answer and its address. Used for links and images people put on their pages.
+ */
+export async function followFetch(url: string, init: SafeInit & { maxRedirects?: number } = {}): Promise<{ response: Response; url: string }> {
+  let current = url;
+  const hops = init.maxRedirects ?? 4;
+  for (let hop = 0; ; hop++) {
+    const response = await safeFetch(current, init);
+    const location = response.headers.get("location");
+    if (response.status >= 300 && response.status < 400 && location) {
+      if (hop >= hops) throw new Error("Too many redirects");
+      current = new URL(location, current).toString();
+      continue;
+    }
+    return { response, url: current };
   }
 }
