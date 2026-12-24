@@ -19,6 +19,7 @@ import { syncBounces } from "./bounces";
 import { cleanupAbandonedUploads } from "./recipient-store";
 import { resumeWaitingDomains } from "../email-provisioning/resume";
 import { runCrmQueue } from "../integrations/crm";
+import { runHookQueue } from "../integrations/hooks";
 
 const TICK_MS = 60_000;
 const BOUNCE_SYNC_EVERY_TICKS = 15;
@@ -35,6 +36,8 @@ async function tick(count: number) {
   await resumeStaleJobs();
   // Signups and opens/clicks waiting to reach the CRM (Integrations → CRM).
   await runCrmQueue().catch((err) => console.error("[crm] queue failed", err));
+  // Webhook calls waiting to be tried again (Integrations → Webhooks).
+  await runHookQueue().catch((err) => console.error("[webhooks] queue failed", err));
   if (count % DOMAIN_CHECK_EVERY_TICKS === 0) await resumeWaitingDomains();
   if (count % BOUNCE_SYNC_EVERY_TICKS === 0) {
     await cleanupAbandonedUploads();

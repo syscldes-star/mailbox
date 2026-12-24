@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { emailKeyAuth } from "@/lib/integrations/guard";
+import { emitHook } from "@/lib/integrations/hooks";
 import { ApiEmail } from "@/lib/integrations/models";
 import { EmailSuppression } from "@/lib/models/EmailSuppression";
 import { LOCAL_PART_PATTERN, senderProblem } from "@/lib/bulk-email/access";
@@ -123,6 +124,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: "skipped", reason, suppression: "provider" });
     }
     const row = await ApiEmail.create({ ...log, status: "sent", messageId: r.messageId ?? "" });
+    await emitHook(workspaceId, "email.sent", { id: String(row._id), message_id: r.messageId ?? "", from, to, subject, bulk, sent_by: k.key.name, at: new Date().toISOString() });
     return NextResponse.json({ status: "sent", id: String(row._id), messageId: r.messageId ?? "" });
   } catch (err) {
     const e = err instanceof SendError ? err : new SendError(String((err as Error)?.message ?? err), true);

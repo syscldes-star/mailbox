@@ -7,6 +7,7 @@
 // also what RFC 8058 one-click (List-Unsubscribe-Post) sends.
 
 import { NextRequest, NextResponse } from "next/server";
+import { emitHook } from "@/lib/integrations/hooks";
 import { connectToDatabase } from "@/lib/db/mongodb";
 import mongoose from "mongoose";
 import { EmailSuppression } from "@/lib/models/EmailSuppression";
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
     );
     if (marked.modifiedCount === 1) await incCounts(payload.jobId, { unsubscribed: 1 });
   }
+  await emitHook(payload.workspaceId, "email.unsubscribed", { email: payload.email, bulk_email_id: payload.jobId && mongoose.isValidObjectId(payload.jobId) ? payload.jobId : null, at: new Date().toISOString() });
 
   return page("You're unsubscribed", `<p><strong>${escapeHtml(payload.email)}</strong> won't receive these emails anymore.</p>`);
 }

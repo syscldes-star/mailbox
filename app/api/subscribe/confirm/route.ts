@@ -13,6 +13,7 @@ import { EmailSuppression } from "@/lib/models/EmailSuppression";
 import { escapeHtml } from "@/lib/bulk-email/template";
 import { publicPage, verifyConfirmToken } from "@/lib/bulk-email/subscribe";
 import { queueForCrm } from "@/lib/integrations/crm";
+import { emitHook } from "@/lib/integrations/hooks";
 
 function invalid() {
   return publicPage(
@@ -88,6 +89,7 @@ export async function POST(req: NextRequest) {
   if (added) await SignupForm.updateOne({ _id: form._id }, { $inc: { signups: 1 } });
   // A new subscriber becomes a CRM lead (Integrations → CRM).
   await queueForCrm({ workspaceId: form.workspaceId, kind: "signup", email: payload.email, name: payload.name, detail: form.name, formId: String(form._id) });
+  await emitHook(form.workspaceId, "subscriber.added", { email: payload.email, name: payload.name ?? "", form: { id: String(form._id), name: form.name }, list_id: String(form.listId), new: added, at: new Date().toISOString() });
 
   if (form.redirectUrl && /^https?:\/\//i.test(form.redirectUrl)) {
     return NextResponse.redirect(form.redirectUrl, 303);

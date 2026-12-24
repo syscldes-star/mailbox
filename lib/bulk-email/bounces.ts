@@ -17,6 +17,7 @@ import { incCounts } from "../models/BulkEmailJob";
 import { BulkRecipient } from "../models/BulkRecipient";
 import { EmailSuppression } from "../models/EmailSuppression";
 import { SyncState } from "../models/SyncState";
+import { emitHook } from "../integrations/hooks";
 
 const CURSOR_ID = "oci-suppressions";
 /** Re-read a little before the last cursor so entries Oracle writes
@@ -102,7 +103,7 @@ async function runSync(): Promise<BounceSyncResult> {
       sentAt: { $gte: new Date(at.getTime() - MATCH_WINDOW_MS), $lte: at },
       deliveryIssue: null,
     })
-      .select("_id jobId")
+      .select("_id jobId workspaceId")
       .lean();
     if (affected.length > 0) {
       const marked = await BulkRecipient.updateMany(
@@ -114,6 +115,12 @@ async function runSync(): Promise<BounceSyncResult> {
       for (const r of affected) perJob.set(String(r.jobId), (perJob.get(String(r.jobId)) ?? 0) + 1);
       for (const [jobId, n] of perJob) {
         await incCounts(jobId, issue === "complained" ? { complained: n } : { bounced: n });
+      }
+      // One webhook event per workspace that sent to this address.
+      const perWorkspace = new Map<string, Set<string>>();
+      for (const r of affected) perWorkspace.set(r.workspaceId, (perWorkspace.get(r.workspaceId) ?? new Set()).add(String(r.jobId)));
+      for (const [workspaceId, jobs] of perWorkspace) {
+        await emitHook(workspaceId, "email.bounced", { email: address, type: issue === "complained" ? "spam_report" : issue === "soft_bounced" ? "soft_bounce" : "hard_bounce", bulk_email_ids: [...jobs], at: at.toISOString() });
       }
     }
 

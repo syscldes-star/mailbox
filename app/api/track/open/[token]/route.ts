@@ -10,6 +10,7 @@ import { incCounts } from "@/lib/models/BulkEmailJob";
 import { BulkRecipient } from "@/lib/models/BulkRecipient";
 import { verifyOpenToken } from "@/lib/bulk-email/tracking";
 import { queueEngagement } from "@/lib/integrations/crm";
+import { recipientHook } from "@/lib/integrations/email-hooks";
 
 const PIXEL = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 
@@ -42,6 +43,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
       await incCounts(parsed.jobId, { opened: 1 });
       // The first open goes in the CRM lead's history (Integrations → CRM).
       await queueEngagement("open", parsed.jobId, parsed.index);
+      await recipientHook("email.opened", parsed.jobId, parsed.index);
     }
   } catch (err) {
     console.error("[bulk-email] failed to record open", err);

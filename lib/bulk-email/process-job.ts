@@ -8,6 +8,7 @@
 // nobody is emailed twice.
 
 import { waitUntil } from "@vercel/functions";
+import { jobFinishedHook } from "../integrations/email-hooks";
 import { connectToDatabase } from "../db/mongodb";
 import { BulkEmailJob, incCounts, type JobCounts } from "../models/BulkEmailJob";
 import { BulkRecipient, type IBulkRecipient } from "../models/BulkRecipient";
@@ -217,18 +218,20 @@ export async function processBulkJob(jobId: string): Promise<void> {
       }
     }
 
-    await BulkEmailJob.updateOne(
+    const done = await BulkEmailJob.updateOne(
       { _id: jobId, status: "sending" },
       { $set: { status: "completed", completedAt: new Date() }, $unset: { heartbeatAt: 1 } }
     );
+    if (done.modifiedCount === 1) await jobFinishedHook(jobId);
   } catch (err) {
-    await BulkEmailJob.updateOne(
+    const failed = await BulkEmailJob.updateOne(
       { _id: jobId, status: "sending" },
       {
         $set: { status: "failed", completedAt: new Date(), error: err instanceof Error ? err.message : String(err) },
         $unset: { heartbeatAt: 1 },
       }
     );
+    if (failed.modifiedCount === 1) await jobFinishedHook(jobId);
   }
 }
 
