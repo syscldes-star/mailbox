@@ -1,10 +1,10 @@
-// Connected apps: this panel's links to our other panels (and "Other
-// app"), like the CRM's Settings → API & Integrations → Connected apps.
+// Connected apps: this panel's links to our other panels (only ours: outside
+// apps use webhooks or an API key), like the CRM's Settings → API & Integrations → Connected apps.
 // A link is an address + a key made in that app, checked with the app's
 // GET /api/v1/me (every panel answers it with its name). The same file is
 // in each panel; only SELF differs.
 
-export type AppId = "crm" | "email" | "messaging" | "website" | "whatsapp" | "other";
+export type AppId = "crm" | "email" | "messaging" | "website" | "whatsapp";
 
 export const ALL_APPS: { id: AppId; name: string; keyHelp: string; placeholder: string }[] = [
   { id: "crm", name: "CRM", keyHelp: "In the CRM: Settings → Sales Configuration → API & Integrations → New API key.", placeholder: "crmk_…" },
@@ -12,7 +12,6 @@ export const ALL_APPS: { id: AppId; name: string; keyHelp: string; placeholder: 
   { id: "messaging", name: "Messaging", keyHelp: "In Messaging: API access → new API key.", placeholder: "sk_live_…" },
   { id: "website", name: "Website", keyHelp: "In Website: Integrations → API keys for our other apps → New key.", placeholder: "webk_…" },
   { id: "whatsapp", name: "WhatsApp", keyHelp: "In WhatsApp: Settings › API & webhooks → New key.", placeholder: "wak_…" },
-  { id: "other", name: "Other app", keyHelp: "A key made in that app. It must answer GET /api/v1/me with that key.", placeholder: "API key" },
 ];
 
 export const appName = (id: string) => ALL_APPS.find((a) => a.id === id)?.name ?? id;
@@ -47,7 +46,7 @@ export async function checkApp(app: AppId, baseUrl: string, key: string, fetcher
     const res = await fetcher(`${baseUrl}/api/v1/me`, { headers: { Authorization: `Bearer ${key}`, Accept: "application/json" }, signal: AbortSignal.timeout(8000), redirect: "manual" });
     const body = (await res.json().catch(() => null)) as { app?: string; workspace?: { name?: string }; key?: { scope?: string }; error?: string; message?: string } | null;
     if (res.ok) {
-      if (app !== "other" && body?.app !== app) {
+      if (body?.app !== app) {
         return { ok: false, error: body?.app && isAppId(body.app) ? `That address is the ${appName(body.app)} panel, not ${name}.` : `That address isn't the ${name} panel.`, workspace: "", scope: "" };
       }
       return { ok: true, error: "", workspace: String(body?.workspace?.name ?? "").slice(0, 120), scope: String(body?.key?.scope ?? "").slice(0, 20) };
