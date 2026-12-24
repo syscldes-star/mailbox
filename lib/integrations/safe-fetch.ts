@@ -155,3 +155,31 @@ export async function safeFetch(url: string, init: SafeInit = {}): Promise<Respo
     req.end(body || undefined);
   });
 }
+
+/**
+ * A fetch() for links to our other panels (Connected apps, the CRM card): through safeFetch, so an address
+ * an admin types can't reach this server or the private network. http://localhost / 127.0.0.1 only with
+ * WEBHOOKS_ALLOW_LOCAL=1 (local testing). A timeout throws an error named "TimeoutError", like fetch().
+ */
+export async function linkFetch(input: string | URL | Request, init: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
+  const url = input instanceof Request ? input.url : String(input);
+  const u = new URL(url);
+  if (u.protocol === "http:" && ["localhost", "127.0.0.1"].includes(u.hostname)) {
+    if (process.env.WEBHOOKS_ALLOW_LOCAL === "1") return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(timeoutMs) });
+    throw new Error("use an https:// address");
+  }
+  let headers: Record<string, string> | undefined;
+  if (init.headers) {
+    headers = {};
+    new Headers(init.headers).forEach((v, k) => (headers![k] = v));
+  }
+  if (init.body !== undefined && init.body !== null && typeof init.body !== "string") throw new Error("linkFetch: body must be a string");
+  try {
+    return await safeFetch(url, { method: init.method, headers, body: init.body ?? undefined, timeoutMs });
+  } catch (e) {
+    const err = e as Error;
+    if (/timeout/i.test(err.message)) err.name = "TimeoutError";
+    else if (/private network/i.test(err.message)) err.message = "that address is on a private network";
+    throw err;
+  }
+}

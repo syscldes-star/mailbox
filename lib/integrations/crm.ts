@@ -15,6 +15,7 @@ import { BulkRecipient } from "../models/BulkRecipient";
 import { BulkEmailJob } from "../models/BulkEmailJob";
 import { CrmEvent, CrmLink, type ICrmEvent, type ICrmLink } from "./models";
 import { decryptSecret } from "./secret";
+import { linkFetch } from "./safe-fetch";
 
 const RETRY_MINUTES = [1, 5, 30, 120, 720];
 const TIMEOUT_MS = 6000;
@@ -33,13 +34,11 @@ export function cleanCrmUrl(raw: string): { url: string } | { error: string } {
 }
 
 function crmFetch(link: Pick<ICrmLink, "baseUrl" | "keyEnc">, path: string, init: RequestInit = {}) {
-  return fetch(`${link.baseUrl}/api/v1${path}`, {
+  // Public https addresses only (safeFetch: no private network, no redirects).
+  return linkFetch(`${link.baseUrl}/api/v1${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${decryptSecret(link.keyEnc)}`, ...(init.headers ?? {}) },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    redirect: "manual",
-    cache: "no-store",
-  });
+  }, TIMEOUT_MS);
 }
 
 /** Checks the link with the CRM's GET /api/v1/me, and notes the result. */

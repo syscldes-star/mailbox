@@ -9,8 +9,12 @@ import { emailModel } from "../db/mongodb";
 import { ALL_APPS, checkApp, type AppId } from "./apps-core";
 import { CrmLink } from "./models";
 import { decryptSecret, encryptSecret } from "./secret";
+import { linkFetch } from "./safe-fetch";
 
 export const SELF: AppId = "email";
+
+/** Link checks go through linkFetch: public https addresses only. */
+const appFetch: typeof fetch = (input, init) => linkFetch(input, init, 8000);
 
 export interface IAppLink {
   _id: unknown;
@@ -78,7 +82,7 @@ export async function appsView(workspaceId: string) {
 export async function saveLink(workspaceId: string, userId: string, app: AppId, baseUrl: string, key: string) {
   const had = await AppLink.findOne({ workspaceId, app }).lean();
   const plain = key || (had ? decryptSecret(had.keyEnc) : "");
-  const check = await checkApp(app, baseUrl, plain);
+  const check = await checkApp(app, baseUrl, plain, appFetch);
   await AppLink.updateOne(
     { workspaceId, app },
     {
@@ -97,7 +101,7 @@ export async function saveLink(workspaceId: string, userId: string, app: AppId, 
 export async function testLink(workspaceId: string, app: AppId) {
   const l = await AppLink.findOne({ workspaceId, app }).lean();
   if (!l) return null;
-  const check = await checkApp(app, l.baseUrl, decryptSecret(l.keyEnc));
+  const check = await checkApp(app, l.baseUrl, decryptSecret(l.keyEnc), appFetch);
   await AppLink.updateOne({ _id: l._id }, { $set: { status: check.ok ? "ok" : "failed", lastCheckedAt: new Date(), lastError: check.error, ...(check.ok ? { remoteWorkspace: check.workspace, scope: check.scope } : {}) } });
   return check;
 }
