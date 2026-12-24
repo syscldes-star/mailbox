@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Copy, Download, KeyRound, Link2, RefreshCw, Send, XCircle } from "lucide-react";
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/lib/api/client";
+import { ConnectedApps } from "./ConnectedApps";
 
 type CrmLink = { baseUrl: string; keyHint: string; status: "ok" | "failed"; lastCheckedAt: string | null; lastError: string; crmWorkspace: string; signupLeads: boolean; offForms: string[]; engagementNotes: boolean } | null;
 type Form = { id: string; name: string; active: boolean; signups: number };
@@ -320,6 +321,8 @@ export default function IntegrationsPage() {
           ))}
         </ul>
       </section>
+
+      <ConnectedApps />
 
       {sent && (sent.list.length > 0 || keys.some((k) => k.canSend && !k.revoked)) && (
         <section className={card}>
