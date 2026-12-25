@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import clsx from "clsx";
 
-import { navigation } from "@/constants/navigation";
+import { navigation as allNavigation } from "@/constants/navigation";
+import { useAuthStore } from "@/store/useAuthStore";
 import { useSidebar } from "@/context/SidebarContext";
 
 import SidebarItem from "./SidebarItem";
@@ -13,6 +14,10 @@ import SidebarLogo from "./SidebarLogo";
 export default function Sidebar() {
   const { collapsed } = useSidebar();
   const [query, setQuery] = useState("");
+
+  const role = useAuthStore((state) => state.role);
+  // Owner- and admin-only items (Integrations) are left out for everyone else.
+  const navigation = allNavigation.filter((item) => !item.adminOnly || role === "owner" || role === "admin");
 
   const normalizedQuery = query.trim().toLowerCase();
 

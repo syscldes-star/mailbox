@@ -43,6 +43,7 @@ export const navigation: NavigationItem[] = [
     href: "/integrations",
     icon: Cable,
     type: "link",
+    adminOnly: true,
   },
   {
     id: "back-to-dashboard",

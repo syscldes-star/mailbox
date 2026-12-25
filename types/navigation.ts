@@ -21,4 +21,6 @@ export interface NavigationItem {
   badge?: string | null;
   section?: string;
   children?: NavigationChild[];
+  /** Only the workspace owner and admins see it (its page and API check the same). */
+  adminOnly?: boolean;
 }
